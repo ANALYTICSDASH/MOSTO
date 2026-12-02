@@ -457,6 +457,39 @@ body:not(.online) .online-only{display:none!important}
 .install-box{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);text-align:center}
 .install-box button{width:100%}
 .install-box p{font-size:.85rem;margin:8px 0 0}
+/* ── Acciones comerciales ── */
+.mod-acc{--m-bg:#fdf4e7;--m-sel:#f8e2c0;--m-border:#e9c48a;--m-ink:#7a4a0c}
+#acc-status{max-width:none;white-space:normal}
+.acc-btn{background:var(--brand);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer}
+.acc-filtro{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.acc-filtro button{min-height:34px;border:1px solid var(--border2);background:var(--bg2);color:var(--text2);border-radius:20px;padding:6px 14px;font-size:.82rem;cursor:pointer}
+.acc-filtro button[aria-pressed="true"]{background:var(--m-ink);border-color:var(--m-ink);color:#fff}
+.acc-list{display:flex;flex-direction:column;gap:10px}
+.acc-card{display:grid;grid-template-columns:110px 1fr 150px;gap:16px;align-items:start;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;cursor:pointer;transition:border-color .15s}
+.acc-card:hover{border-color:var(--m-border)}
+.acc-card.open{border-color:var(--m-ink)}
+.acc-ben{font-weight:800;font-size:1.15rem;color:var(--m-ink);background:var(--m-bg);border-radius:10px;padding:12px 8px;text-align:center;line-height:1.15}
+.acc-ben.fuerte{background:#fbe3e5;color:var(--brand)}
+.acc-ben.combo{background:#e4f2ea;color:var(--good)}
+.acc-main h3{margin:0 0 4px;font-size:1rem;color:var(--ink)}
+.acc-prod{margin:0 0 8px;font-size:.84rem;color:var(--text2);line-height:1.4}
+.acc-mas{color:var(--m-ink);font-weight:700;white-space:nowrap}
+.acc-tags{display:flex;flex-wrap:wrap;gap:6px}
+.acc-canal{background:var(--m-bg);color:var(--m-ink)}
+.acc-cond{margin:8px 0 0;font-size:.78rem;color:var(--muted)}
+.acc-uso{text-align:right;display:flex;flex-direction:column;align-items:flex-end}
+.acc-uso strong{font-size:1.7rem;line-height:1;color:var(--ink)}
+.acc-uso span{font-size:.78rem;color:var(--text2);font-weight:600}
+.acc-uso small{font-size:.74rem;color:var(--muted);margin-top:4px}
+.acc-vend{grid-column:1/-1;cursor:default}
+.acc-nota{font-size:.76rem;color:var(--muted);margin:6px 2px 0}
+@media (max-width:640px){
+  .acc-card{grid-template-columns:76px 1fr;gap:10px}
+  .acc-ben{font-size:.95rem;padding:10px 4px}
+  .acc-uso{grid-column:1/-1;flex-direction:row;align-items:baseline;gap:8px;justify-content:flex-start;border-top:1px dashed var(--border);padding-top:8px}
+  .acc-uso strong{font-size:1.3rem}
+}
+.acc-aviso{cursor:pointer;border-left-color:#b7791f;background:#fdf4e7}
 </style>
 </head>
 <body>
@@ -507,6 +540,7 @@ body:not(.online) .online-only{display:none!important}
     <button type="button" class="dashboard-tab mod-main" id="tab-main" aria-pressed="true" onclick="toggleVista('main')">Resumen</button>
     <button type="button" class="dashboard-tab mod-pena" id="tab-penaflor" aria-pressed="false" onclick="toggleVista('penaflor')">Peñaflor</button>
     <button type="button" class="dashboard-tab mod-oport" id="tab-oportunidades" aria-pressed="false" onclick="toggleVista('oportunidades')">Oportunidades</button>
+    <button type="button" class="dashboard-tab mod-acc" id="tab-acciones" aria-pressed="false" onclick="toggleVista('acciones')">Acciones</button>
     <button type="button" class="dashboard-tab mod-ctrl ctrl-only" id="tab-control" aria-pressed="false" onclick="toggleVista('control')">Control</button>
     <button type="button" class="dashboard-tab mod-users admin-only" id="tab-usuarios" aria-pressed="false" onclick="toggleVista('usuarios')">Usuarios</button>
   </nav>
@@ -514,6 +548,7 @@ body:not(.online) .online-only{display:none!important}
   <!-- ═══════════ RESUMEN ═══════════ -->
   <section id="vista-main" class="module mod-main">
     <div class="section-heading"><div><h2>Resumen comercial</h2><p>Venta del mes desde la solapa bases. Todo se filtra con estos campos.</p></div></div>
+    <p id="acc-aviso" class="notice acc-aviso" hidden onclick="toggleVista('acciones')"></p>
 
     <section class="card filters-card">
       <div class="filters">
@@ -658,6 +693,28 @@ body:not(.online) .online-only{display:none!important}
       </div>
     </section>
   </section>
+  <!-- ═══════════ ACCIONES COMERCIALES ═══════════ -->
+  <section id="vista-acciones" class="module mod-acc" style="display:none">
+    <div class="section-heading">
+      <div><h2>Acciones comerciales vigentes</h2><p id="acc-info"></p></div>
+    </div>
+    <section class="card visual admin-only" style="margin-top:0">
+      <div class="toolbar" style="margin-top:0">
+        <button type="button" class="acc-btn" onclick="document.getElementById('acc-input').click()">Cargar Excel de acciones</button>
+        <input type="file" id="acc-input" accept=".xlsx,.xls,.xlsm" onchange="cargarAcciones(this)" hidden>
+        <span id="acc-status" class="upload-status">Una vez por mes: reemplaza las acciones anteriores y se publica sola.</span>
+      </div>
+    </section>
+    <div class="acc-filtro" role="group" aria-label="Canal">
+      <button type="button" aria-pressed="true" onclick="accFiltroBtn(this,'')">Todos</button>
+      <button type="button" aria-pressed="false" onclick="accFiltroBtn(this,'noche')">On Noche</button>
+      <button type="button" aria-pressed="false" onclick="accFiltroBtn(this,'dia')">On Día</button>
+      <button type="button" aria-pressed="false" onclick="accFiltroBtn(this,'vino')">Vinotecas</button>
+      <button type="button" aria-pressed="false" onclick="accFiltroBtn(this,'tb')">Tiendas de bebida</button>
+    </div>
+    <div id="acc-box" class="acc-list"></div>
+  </section>
+
   <!-- ═══════════ CONTROL (maestro y dueño) ═══════════ -->
   <section id="vista-control" class="module mod-ctrl ctrl-only" style="display:none">
     <div class="section-heading">
@@ -715,7 +772,7 @@ body:not(.online) .online-only{display:none!important}
     </section>
   </section>
 </main>
-<footer><span class="ver">versión 25/11 15:00</span> · Mosto · Tablero comercial · fuentes: dash (Avance, bases, CCC) y NUEVO_SEGUIMIENTO (INICIAL, VOL X CATEGORA, AUX)</footer>
+<footer><span class="ver">versión 02/12 12:00</span> · Mosto · Tablero comercial · fuentes: dash (Avance, bases, CCC) y NUEVO_SEGUIMIENTO (INICIAL, VOL X CATEGORA, AUX)</footer>
 
 <div class="tt" id="tt"><div class="tt-l" id="tt-l"></div><div class="tt-v" id="tt-v"></div></div>
 
@@ -864,8 +921,9 @@ async function cargarExcel(input) {
     const prev = D;
     const nd = {meta: {archivos: libros.map(l => l.archivo), fecha: new Date().toISOString()}, vend: {}, vendLong: {}};
     // Si sólo se carga uno de los dos, se conserva lo del otro
-    if (dash) procesarDash(nd, dash.hojas); else if (prev) copiar(nd, prev, ['rows','cli','prod','dims','av','avTot','ind','prog','ccc','vend','vendLong']);
+    if (dash) procesarDash(nd, dash.hojas); else if (prev) copiar(nd, prev, ['rows','cli','prod','dims','av','avTot','ind','prog','ccc','vend','vendLong','dto']);
     if (nuevo) procesarNuevo(nd, nuevo.hojas); else if (prev) { copiar(nd, prev, ['ini','vol','auxCat']); aplicarCat(nd, nd.auxCat || {}); }
+    nd.acc = (prev && prev.acc) || accGuardadas();
     D = nd;
     const avisos = [];
     if (!dash && !prev) avisos.push('falta el dash');
@@ -1036,10 +1094,11 @@ function procesarDash(nd, H) {
     const need = ['idven','unids','total','totalpercepciones','idcli','cliente','codigo','producto','proveedor'];
     const falt = need.filter(k => c[k] === undefined);
     if (falt.length) throw new Error('En bases faltan columnas: ' + falt.join(', '));
-    const dims = {prov: [], rubro: [], canal: [], loc: [], sub: [], cat: []};
+    const dims = {prov: [], rubro: [], canal: [], loc: [], sub: [], cat: [], cpena: []};
     const di = {}; Object.keys(dims).forEach(k => di[k] = new Map());
     const dimI = (k, v) => { v = fixTxt(v) || '(sin dato)'; let i = di[k].get(v); if (i === undefined) { i = dims[k].length; dims[k].push(v); di[k].set(v, i); } return i; };
-    const cli = [], cliM = new Map(), prod = [], prodM = new Map(), rows = [];
+    const cli = [], cliM = new Map(), prod = [], prodM = new Map(), rows = [], dto = [];
+    const cD = c['item%dto2'], cF = c.idfac, cC = c.classecpena;
     let anmes = '';
     for (let i = hi + 1; i < B.length; i++) {
       const r = B[i];
@@ -1061,11 +1120,13 @@ function procesarDash(nd, H) {
       const dia = f instanceof Date ? f.getDate() : (parseInt(String(f).slice(8, 10), 10) || 0);
       const v = num(r[c.total]) - num(r[c.totalpercepciones]);
       rows.push([dia, vid, ci, pi, Math.round(v * 100) / 100, num(r[c.unids]), Math.round(num(r[c.caja9litros]) * 100) / 100]);
+      // renglones con descuento (Item%Dto2): de acá sale el uso de las acciones comerciales
+      if (cD !== undefined) { const d = num(r[cD]); if (d > 0) dto.push([rows.length - 1, Math.round(d * 100) / 100, cF !== undefined ? String(r[cF]).trim() : '', dimI('cpena', cC !== undefined ? r[cC] : '')]); }
       if (!nd.vendLong[vid]) nd.vendLong[vid] = fixTxt(r[c.vendedor]);
       if (!anmes && r[c.anmes]) anmes = String(r[c.anmes]);
       if (!nd.vend[vid]) nd.vend[vid] = fixTxt(r[c.vendedor]);
     }
-    nd.rows = rows; nd.cli = cli; nd.prod = prod; nd.dims = dims;
+    nd.rows = rows; nd.cli = cli; nd.prod = prod; nd.dims = dims; nd.dto = dto;
     nd.meta.dash.anmes = anmes;
     nd.meta.dash.diasMes = rows.reduce((m, r) => Math.max(m, r[0]), 0);
   }
@@ -1352,6 +1413,7 @@ function mesActual() {
 const mesAnt = (y, m, k) => { let mm = m - (k || 1), yy = y; while (mm < 0) { mm += 12; yy--; } return {y: yy, m: mm}; };
 
 function renderResumen() {
+  accAviso();
   const ok = !!(D && D.rows && D.rows.length);
   $('empty-notice').hidden = !!(D && (D.rows || D.ini));
   const chips = D ? resumenFiltros() : [];
@@ -2073,7 +2135,7 @@ function setMode(id, mode) {
 function toggleVista(v) {
   if (v === 'usuarios' && ROL !== 'admin') v = 'main';
   if (v === 'control' && ROL === 'vend') v = 'main';
-  ['main', 'penaflor', 'oportunidades', 'control', 'usuarios'].forEach(k => {
+  ['main', 'penaflor', 'oportunidades', 'acciones', 'control', 'usuarios'].forEach(k => {
     $('vista-' + k).style.display = k === v ? 'block' : 'none';
     $('tab-' + k).setAttribute('aria-pressed', String(k === v));
   });
@@ -2083,6 +2145,7 @@ function toggleVista(v) {
   if (v === 'main') renderResumen();
   if (v === 'penaflor') renderPenaflor();
   if (v === 'oportunidades') initOportunidades();
+  if (v === 'acciones') renderAcciones();
   window.scrollTo({top: 0, behavior: 'smooth'});
 }
 function togglePenaSubVista(sub) {
@@ -2399,7 +2462,8 @@ function cargarRespaldo(input) {
 // ── Recorte de datos por vendedor ────────────────────────
 function datosVendedor(vid, verRanking) {
   const v = String(vid);
-  const rows0 = D.rows.filter(r => String(r[1]) === v);
+  const rowIx = new Map(), rows0 = [];
+  D.rows.forEach((r, i) => { if (String(r[1]) === v) { rowIx.set(i, rows0.length); rows0.push(r); } });
   const cliMap = new Map(), prodMap = new Map(), cli = [], prod = [];
   const rows = rows0.map(r => {
     let ci = cliMap.get(r[2]); if (ci === undefined) { ci = cli.length; cliMap.set(r[2], ci); cli.push(D.cli[r[2]]); }
@@ -2412,7 +2476,8 @@ function datosVendedor(vid, verRanking) {
     meta: D.meta, vend: {[vid]: vendName(vid)}, vendLong: {[vid]: D.vendLong[vid] || ''},
     rows: rows, cli: cli, prod: prod, dims: D.dims,
     av: (D.av || []).filter(r => String(r[2]) === v),
-    ind: D.ind || [], prog: D.prog || [], ctrl: ctrlParaVendedor(v)
+    ind: D.ind || [], prog: D.prog || [], ctrl: ctrlParaVendedor(v),
+    acc: D.acc || null, dto: (D.dto || []).filter(x => rowIx.has(x[0])).map(x => [rowIx.get(x[0]), x[1], x[2], x[3]])
   };
   if (D.ini) {
     const pad = D.ini.padron.filter(r => String(r[2]) === v);
@@ -2788,6 +2853,238 @@ function ctrlParaVendedor(vid) {
     out.meses[mk] = o;
   });
   return out;
+}
+
+// ── Acciones comerciales ─────────────────────────────────
+// El admin carga el Excel de acciones del mes; todos las ven.
+// El uso sale de la solapa bases del dash: columna «Item%Dto2» (descuento del renglón),
+// el producto y el canal Peña («CLAS SEC PEÑA»). Bonificación 100% = combo (1+1, 2+1…).
+const LS_ACC = 'mosto_acciones';
+let ACC_CANAL = '', ACC_ABIERTA = -1;
+
+function accGuardadas() { const a = lsGet(LS_ACC); return a && a.items ? a : null; }
+const nw = s => fixTxt(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’`´]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+// ── lectura del Excel ────────────────────────────────────
+function cargarAcciones(input) {
+  const f = input.files[0]; if (!f) return;
+  const st = $('acc-status');
+  st.className = 'upload-status loading'; st.textContent = 'Leyendo ' + f.name + '…';
+  const r = new FileReader();
+  r.onload = e => {
+    try {
+      const wb = XLSX.read(new Uint8Array(e.target.result), {type: 'array'});
+      let acc = null;
+      for (const n of wb.SheetNames) { acc = parseAcciones(XLSX.utils.sheet_to_json(wb.Sheets[n], {header: 1, defval: '', raw: false})); if (acc) break; }
+      if (!acc) throw new Error('No encontré el encabezado «Beneficio / Mecánica» · «Productos Incluidos».');
+      acc.archivo = f.name; acc.fecha = new Date().toISOString();
+      if (!D) D = {meta: {archivos: []}, vend: {}, vendLong: {}};
+      D.acc = acc; lsSet(LS_ACC, acc);
+      st.className = 'upload-status ok';
+      st.textContent = '✅ ' + f.name + ' · ' + acc.items.length + ' acciones cargadas';
+      renderAcciones();
+      if (ONLINE && ROL === 'admin' && D.rows) publicarOnline('Acciones: ' + acc.items.length);
+      else if (!ONLINE && ROL === 'admin') st.textContent += ' · para que lo vean los vendedores, volvé a tocar «Descargar para vendedores»';
+    } catch (err) { st.className = 'upload-status err'; st.textContent = '❌ ' + err.message; }
+    input.value = '';
+  };
+  r.readAsArrayBuffer(f);
+}
+function parseAcciones(A) {
+  const hi = A.findIndex((r, i) => i < 15 && r.some(c => /^beneficio/.test(nw(c))) && r.some(c => /^producto/.test(nw(c))));
+  if (hi < 0) return null;
+  const col = re => A[hi].findIndex(c => re.test(nw(c)));
+  const c = {ben: col(/^beneficio/), prod: col(/^producto/), bloque: col(/^bloque|^tipo/), cat: col(/^categor|^linea/), canal: col(/^canal/), cond: col(/^condic|^tope/)};
+  let titulo = '';
+  for (let i = 0; i < hi && !titulo; i++) titulo = (A[i].find(x => String(x).trim()) || '').toString().replace(/[\s\-–]+$/, '').trim();
+  const g = (r, k) => c[k] >= 0 ? String(r[c[k]] == null ? '' : r[c[k]]).replace(/\s+/g, ' ').trim() : '';
+  const items = [];
+  for (let i = hi + 1; i < A.length; i++) {
+    const r = A[i];
+    if (!g(r, 'ben') && !g(r, 'prod')) continue;
+    items.push({ben: g(r, 'ben'), prod: g(r, 'prod'), bloque: g(r, 'bloque'), cat: g(r, 'cat'), canal: g(r, 'canal'), cond: g(r, 'cond')});
+  }
+  return items.length ? {titulo: titulo, items: items} : null;
+}
+
+// ── reglas para reconocer cada acción en las facturas ───
+const ACC_OPC = ['resto', 'botella', 'botellas', 'spk', 'familia', 'sabores', 'flavors', 'x', 'y', 'de', 'del', 'con'];
+const ACC_ABREV = {bco: 'blanco', trop: 'tropical', cs: 'cabernet', col: 'coleccion', esp: 'espumante'};
+const ACC_SPIRITS = ['whisky', 'gin', 'vodka', 'saborizado', 'importado', 'licor', 'ron', 'tequila', 'aperitivo', 'spirits'];
+function canalesDe(t) {
+  t = nw(t);
+  if (!t || /todos/.test(t)) return null;
+  const s = new Set();
+  if (/noche/.test(t)) s.add('noche');
+  if (/\bdia\b/.test(t)) s.add('dia');
+  if (/vinotec/.test(t)) s.add('vino');
+  if (/tienda|\btb\b/.test(t)) s.add('tb');
+  if (/\boff\b/.test(t)) s.add('off');
+  return s.size ? s : null;
+}
+function canalLinea(t) {
+  t = nw(t);
+  return /noche/.test(t) ? 'noche' : /\bdia\b/.test(t) ? 'dia' : /vinotec/.test(t) ? 'vino' : /tienda|\btb\b/.test(t) ? 'tb' : /\boff\b/.test(t) ? 'off' : '';
+}
+// «Dadá Lata y Botella Tinto / Blanco Verano» → variantes con grupos de alternativas
+function claves(txt) {
+  const out = [];
+  String(txt).split(/[,;\n]+/).forEach(item => {
+    item = item.trim(); if (!item) return;
+    const partes = item.split('/').map(x => x.trim()).filter(Boolean);
+    const vars = [partes[0]];
+    const base = nw(partes[0]).split(' '); base.pop();
+    partes.slice(1).forEach(p => vars.push(base.join(' ') + ' ' + p));
+    vars.forEach(v => {
+      const w = nw(v).split(' ').filter(Boolean);
+      const grupos = [];
+      for (let i = 0; i < w.length; i++) {
+        if (w[i] === 'y' && grupos.length && i + 1 < w.length) { grupos[grupos.length - 1].push(w[++i]); continue; }
+        grupos.push([w[i]]);
+      }
+      const req = grupos
+        .filter(g => !g.some(t => ACC_OPC.indexOf(t) >= 0))
+        .map(g => g.map(t => ACC_ABREV[t] || t).filter(t => t.length > 1 || /\d/.test(t)))
+        .filter(g => g.length && !(g.length === 1 && g[0].length < 3 && !/\d/.test(g[0])));
+      const fam = w.some(t => t === 'spirits');
+      if (fam) out.push({fam: true, label: item, n: 0.5});
+      else if (req.length) out.push({req: req, label: item, n: req.length});
+    });
+  });
+  return out;
+}
+const palabraOk = (t, ws) => ws.some(w => w === t || (t.length >= 3 && w.startsWith(t)) || (w.length >= 4 && t.startsWith(w)));
+function prepAcciones(acc) {
+  return acc.items.map((a, i) => {
+    const pm = a.ben.match(/(\d+(?:[.,]\d+)?)\s*%/);
+    const cm = a.ben.match(/(\d+)\s*\+\s*(\d+)/);
+    const txt = nw(a.bloque + ' ' + a.cat + ' ' + a.cond);
+    return {i: i, pct: pm ? parseFloat(pm[1].replace(',', '.')) : null, combo: cm ? [+cm[1], +cm[2]] : null,
+      canales: canalesDe(a.canal), claves: claves(a.prod),
+      nuevos: /nuevo|reactiv|incorpora|sin compra/.test(txt)};
+  });
+}
+// proveedor de las acciones: el del título del Excel (ej. «ACCIONES COMERCIALES PEÑAFLOR»)
+function accProveedores(acc) {
+  const t = new Set(nw(acc.titulo + ' ' + acc.archivo).split(' '));
+  const gen = ['grupo', 'bodega', 'bodegas', 'comercial', 'argentina', 'argentinas', 'distribuciones', 'finca', 'fincas', 'acciones', 'comerciales', 'familia', 'vinedos'];
+  const s = new Set();
+  (D.dims.prov || []).forEach((p, i) => { if (nw(p).split(' ').some(w => w.length >= 5 && gen.indexOf(w) < 0 && t.has(w))) s.add(i); });
+  return s.size ? s : null;
+}
+// clientes sin compra en los 6 meses anteriores (CCC del dash)
+function clientesNuevos() {
+  const s = new Set();
+  if (!D.ccc || !D.ccc.meses || D.ccc.meses.length < 2) return null;
+  const n = D.ccc.meses.length;
+  const conCompra = new Set();
+  D.ccc.cli.forEach(c => { const u = c[3]; for (let j = Math.max(0, n - 7); j < n - 1; j++) if (u[j] > 0) { conCompra.add(c[0]); break; } });
+  return {tiene: id => !conCompra.has(id)};
+}
+
+// Asigna cada renglón con descuento a la acción que mejor coincide (a lo sumo una).
+function calcularUsoAcciones() {
+  if (!D || !D.acc || !D.dto || !D.rows) return null;
+  const P = prepAcciones(D.acc), provs = accProveedores(D.acc), nuevos = clientesNuevos();
+  const uso = P.map(() => ({fac: new Set(), cli: new Set(), u: 0, n: 0, vend: {}}));
+  const sinAcc = {};
+  const cacheW = new Map();
+  const wordsDe = pi => {
+    let w = cacheW.get(pi); if (w) return w;
+    const p = D.prod[pi];
+    w = {ws: nw(p[1] + ' ' + (p[5] || '')).split(' '), rub: nw(D.dims.rubro[p[3]] || '')};
+    cacheW.set(pi, w); return w;
+  };
+  D.dto.forEach(([ri, pct, fac, cIdx]) => {
+    const r = D.rows[ri]; if (!r) return;
+    const p = D.prod[r[3]]; if (!p) return;
+    if (provs && !provs.has(p[2])) return;
+    const ch = canalLinea(D.dims.cpena ? D.dims.cpena[cIdx] : '');
+    const w = wordsDe(r[3]);
+    let best = null, bs = 0;
+    const cands = [];
+    P.forEach(a => {
+      if (pct >= 99.9) { if (!a.combo) return; } else if (a.pct == null || Math.abs(a.pct - pct) > 0.05) return;
+      if (a.canales && ch && !a.canales.has(ch)) return;
+      let s = 0;
+      a.claves.forEach(k => {
+        if (k.fam) { if (ACC_SPIRITS.some(x => w.rub.indexOf(x) >= 0)) s = Math.max(s, k.n); return; }
+        if (k.req.every(g => g.some(t => palabraOk(t, w.ws)))) s = Math.max(s, k.n);
+      });
+      if (s > 0) cands.push({a: a, s: s});
+    });
+    if (cands.length) {
+      bs = Math.max(...cands.map(x => x.s));
+      let top = cands.filter(x => x.s === bs);
+      if (top.length > 1 && nuevos) {
+        const esN = nuevos.tiene(D.cli[r[2]] ? D.cli[r[2]][0] : '');
+        const f = top.filter(x => x.a.nuevos === esN);
+        if (f.length) top = f;
+      }
+      best = top[0].a;
+    }
+    if (!best) { const k = pct >= 99.9 ? 'Bonificado 100%' : (String(pct).replace('.', ',') + '%'); sinAcc[k] = (sinAcc[k] || 0) + 1; return; }
+    const o = uso[best.i];
+    const cid = D.cli[r[2]] ? D.cli[r[2]][0] : r[2];
+    o.fac.add(fac || ('r' + ri)); o.cli.add(cid); o.u += r[5]; o.n++;
+    const v = o.vend[r[1]] || (o.vend[r[1]] = {fac: new Set(), cli: new Set(), u: 0});
+    v.fac.add(fac || ('r' + ri)); v.cli.add(cid); v.u += r[5];
+  });
+  return {uso: uso, sinAcc: sinAcc, P: P};
+}
+
+// ── vista ────────────────────────────────────────────────
+function accFiltroBtn(b, v) { ACC_CANAL = v; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); renderAcciones(); }
+function abrirAccion(i) { ACC_ABIERTA = ACC_ABIERTA === i ? -1 : i; renderAcciones(); }
+function renderAcciones() {
+  const box = $('acc-box'); if (!box) return;
+  if (D && !D.acc) { const g = accGuardadas(); if (g && ROL === 'admin') D.acc = g; }
+  const acc = D && D.acc;
+  const info = $('acc-info');
+  if (!acc) {
+    info.textContent = '';
+    box.innerHTML = '<div class="empty">' + (ROL === 'admin' ? 'Todavía no cargaste el Excel de acciones del mes. Usá «Cargar Excel de acciones».' : 'Todavía no hay acciones cargadas para este mes.') + '</div>';
+    return;
+  }
+  const calc = calcularUsoAcciones();
+  const md = D.meta && D.meta.dash;
+  info.innerHTML = esc(acc.titulo || 'Acciones comerciales') + ' · cargado el ' + new Date(acc.fecha).toLocaleDateString('es-AR') +
+    (calc ? ' · uso según la factura del dash' + (md && md.diasMes ? ' (hasta el día ' + md.diasMes + ')' : '') : ' · falta el dash para calcular el uso');
+  const esVend = ROL === 'vend';
+  const items = acc.items.map((a, i) => ({a: a, i: i, p: calc ? calc.P[i] : prepAcciones(acc)[i], u: calc ? calc.uso[i] : null}))
+    .filter(x => !ACC_CANAL || !x.p.canales || x.p.canales.has(ACC_CANAL));
+  let h = '';
+  items.forEach(({a, i, p, u}) => {
+    const prods = a.prod.split(/\s*,\s*/).filter(Boolean);
+    const tipo = p.combo ? 'combo' : (p.pct >= 20 ? 'fuerte' : '');
+    h += '<article class="acc-card ' + (ACC_ABIERTA === i ? 'open' : '') + '" onclick="abrirAccion(' + i + ')">' +
+      '<div class="acc-ben ' + tipo + '">' + esc(a.ben) + '</div>' +
+      '<div class="acc-main"><h3>' + esc(a.cat || a.bloque) + '</h3>' +
+      '<p class="acc-prod">' + (prods.length > 8 && ACC_ABIERTA !== i ? esc(prods.slice(0, 8).join(', ')) + ' <span class="acc-mas">+' + (prods.length - 8) + ' más</span>' : esc(prods.join(', '))) + '</p>' +
+      '<div class="acc-tags">' + (a.bloque ? '<span class="badge">' + esc(a.bloque) + '</span>' : '') + '<span class="badge acc-canal">' + esc(a.canal || 'Todos los canales') + '</span></div>' +
+      (a.cond ? '<p class="acc-cond">' + esc(a.cond) + '</p>' : '') + '</div>' +
+      '<div class="acc-uso">' + (u ? '<strong>' + fmtN(u.fac.size) + '</strong><span>factura' + (u.fac.size === 1 ? '' : 's') + '</span><small>' + fmtN(u.cli.size) + ' cliente' + (u.cli.size === 1 ? '' : 's') + ' · ' + fmtN(u.u) + ' u.' + (p.combo ? ' bonif.' : '') + '</small>' : '<span>—</span>') + '</div>';
+    if (ACC_ABIERTA === i && u && !esVend) {
+      const vs = Object.entries(u.vend).map(([vid, o]) => ({vid: vid, n: vendName(vid) || vid, f: o.fac.size, c: o.cli.size, u: o.u})).sort((x, y) => y.f - x.f);
+      h += '<div class="acc-vend" onclick="event.stopPropagation()">' + (vs.length ? '<table class="seg-tbl"><thead><tr><th>Vendedor</th><th>Facturas</th><th>Clientes</th><th>Unid.</th></tr></thead><tbody>' +
+        vs.map(x => '<tr><td>' + esc(x.n) + '</td><td>' + fmtN(x.f) + '</td><td>' + fmtN(x.c) + '</td><td>' + fmtN(x.u) + '</td></tr>').join('') + '</tbody></table>' : '<div class="empty">Ningún vendedor la usó todavía.</div>') + '</div>';
+    }
+    h += '</article>';
+  });
+  if (!items.length) h = '<div class="empty">No hay acciones para ese canal.</div>';
+  if (calc && !esVend) {
+    const s = Object.entries(calc.sinAcc).sort((x, y) => y[1] - x[1]);
+    if (s.length) h += '<p class="acc-nota">Renglones con descuento que no coinciden con ninguna acción: ' + s.map(([k, n]) => esc(k) + ' (' + fmtN(n) + ')').join(' · ') + '.</p>';
+  }
+  if (calc) h += '<p class="acc-nota">Cómo se cuenta: renglones de la solapa bases con el mismo % de descuento (columna Item%Dto2) en los productos y canal de la acción; los combos son los renglones bonificados al 100%. Lanzamientos e Incorporaciones se separan por si el cliente compró en los 6 meses anteriores (CCC). Es una estimación.</p>';
+  box.innerHTML = h;
+}
+// Aviso en Resumen: el vendedor ve al entrar que hay acciones vigentes
+function accAviso() {
+  const el = $('acc-aviso'); if (!el) return;
+  const acc = D && D.acc;
+  el.hidden = !acc;
+  if (acc) el.innerHTML = '<strong>' + acc.items.length + ' acciones comerciales vigentes</strong> · ' + esc(acc.titulo || '') + ' — tocá acá para verlas y ver cuántas vas usando.';
 }
 
 // ══════════════════════════════════════════════════════════
