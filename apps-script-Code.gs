@@ -7,6 +7,7 @@
  *   innovaciones : marca | cuenta como innovación (SI/NO)
  *   config       : clave | valor
  *   datos        : clave | parte | contenido   (lo publica el tablero; no editar a mano)
+ *   cierre AAAA-MM : foto de «datos» al cerrar cada mes (ocultas; se crean solas)
  *
  * Instalación: pegar este código, ejecutar setup() una vez, y publicar como
  * Aplicación web (Ejecutar como: yo · Acceso: cualquier persona).
@@ -17,6 +18,7 @@ const HOJA_CTRL = 'control';
 const HOJA_INNOV = 'innovaciones';
 const HOJA_CONFIG = 'config';
 const HOJA_DATOS = 'datos';
+const HOJA_CIERRE = 'cierre ';
 const PARTE = 45000;               // caracteres por celda (límite de Sheets: 50.000)
 const DURACION_SESION = 21600;     // 6 horas
 
@@ -51,7 +53,8 @@ function doPost(e) {
   try {
     switch (req.action) {
       case 'login': return salida_(login_(req));
-      case 'datos': return salida_(datos_(sesion_(req.token)));
+      case 'datos': return salida_(datos_(sesion_(req.token), req.mes));
+      case 'cierre_guardar': sesion_(req.token, ['admin']); return salida_(guardarCierre_(req.mes));
       case 'publicar': return salida_(publicar_(sesion_(req.token, ['admin']), req));
       case 'control_get': return salida_({ok: true, ctrl: leerControl_(sesion_(req.token))});
       case 'control_set': return salida_(guardarControl_(sesion_(req.token, ['admin', 'owner']), req));
@@ -76,7 +79,7 @@ function login_(req) {
   const s = {user: user.user, rol: user.rol, vid: user.vid, nombre: user.nombre};
   CacheService.getScriptCache().put('s_' + token, JSON.stringify(s), DURACION_SESION);
   const d = datos_(s);
-  return {ok: true, token: token, rol: s.rol, vid: s.vid, nombre: s.nombre, data: d.data, meta: d.meta, ctrl: d.ctrl, verRanking: d.verRanking};
+  return {ok: true, token: token, rol: s.rol, vid: s.vid, nombre: s.nombre, data: d.data, meta: d.meta, ctrl: d.ctrl, verRanking: d.verRanking, cierres: d.cierres};
 }
 function sesion_(token, roles) {
   const raw = token ? CacheService.getScriptCache().get('s_' + token) : null;
@@ -87,16 +90,27 @@ function sesion_(token, roles) {
 }
 
 // ── datos publicados ────────────────────────────────────────
-function datos_(s) {
+function datos_(s, mes) {
   const clave = s.rol === 'vend' ? 'v:' + s.vid : 'owner';
+  if (mes) {
+    // foto de un mes cerrado: sólo la parte que le toca a este usuario
+    const c = listaCierres_().find(x => x.mes === String(mes));
+    if (!c) return {ok: false, error: 'No existe el cierre de ' + mes};
+    const t = leerBloque_(clave, HOJA_CIERRE + String(mes));
+    return {ok: true, data: t ? JSON.parse(t) : null, cierre: c, ctrl: leerControl_(s), cierres: listaCierres_()};
+  }
   const txt = leerBloque_(clave);
-  return {ok: true, data: txt ? JSON.parse(txt) : null, meta: leerMeta_(), ctrl: leerControl_(s), verRanking: getConfig_('verRanking') !== 'NO'};
+  return {ok: true, data: txt ? JSON.parse(txt) : null, meta: leerMeta_(), ctrl: leerControl_(s), verRanking: getConfig_('verRanking') !== 'NO', cierres: listaCierres_()};
 }
 function publicar_(s, req) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     const h = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(HOJA_DATOS);
+    // mes nuevo: antes de pisar los datos, se guarda la foto del mes que termina
+    const mesViejo = String(getConfig_('mes_datos') || ''), mesNuevo = String(req.meta && req.meta.mes || '');
+    let cierreAuto = '';
+    if (mesViejo && mesNuevo && mesNuevo > mesViejo && !listaCierres_().some(x => x.mes === mesViejo)) { copiarCierre_(mesViejo); cierreAuto = mesViejo; }
     const filas = [];
     Object.keys(req.payloads || {}).forEach(clave => {
       const txt = JSON.stringify(req.payloads[clave]);
@@ -108,11 +122,12 @@ function publicar_(s, req) {
     setConfig_('publicado', new Date().toISOString());
     setConfig_('publicado_por', s.user);
     setConfig_('archivos', (req.meta && req.meta.archivos || []).join(' + '));
-    return {ok: true, filas: filas.length, claves: Object.keys(req.payloads).length};
+    if (mesNuevo && (!mesViejo || mesNuevo >= mesViejo)) setConfig_('mes_datos', mesNuevo);
+    return {ok: true, filas: filas.length, claves: Object.keys(req.payloads).length, cierreAuto: cierreAuto, cierres: listaCierres_()};
   } finally { lock.releaseLock(); }
 }
-function leerBloque_(clave) {
-  const h = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(HOJA_DATOS);
+function leerBloque_(clave, hoja) {
+  const h = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(hoja || HOJA_DATOS);
   if (!h || h.getLastRow() < 2) return null;
   const v = h.getRange(2, 1, h.getLastRow() - 1, 3).getValues().filter(r => String(r[0]) === clave);
   if (!v.length) return null;
@@ -120,7 +135,39 @@ function leerBloque_(clave) {
   return v.map(r => String(r[2])).join('');
 }
 function leerMeta_() {
-  return {publicado: getConfig_('publicado'), archivos: getConfig_('archivos')};
+  return {publicado: getConfig_('publicado'), archivos: getConfig_('archivos'), mes: getConfig_('mes_datos')};
+}
+
+// ── cierres de mes ──────────────────────────────────────────
+// Cada cierre es una copia completa de la solapa «datos» (todos los accesos) en «cierre AAAA-MM».
+function listaCierres_() {
+  let l = [];
+  try { l = JSON.parse(getConfig_('cierres') || '[]'); } catch (e) { l = []; }
+  return l.sort((a, b) => a.mes < b.mes ? 1 : -1);
+}
+function copiarCierre_(mes) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const src = ss.getSheetByName(HOJA_DATOS);
+  if (!src || src.getLastRow() < 2) throw new Error('No hay datos publicados para guardar.');
+  const v = src.getRange(2, 1, src.getLastRow() - 1, 3).getValues();
+  let h = ss.getSheetByName(HOJA_CIERRE + mes);
+  if (!h) { h = ss.insertSheet(HOJA_CIERRE + mes); h.getRange(1, 1, 1, 3).setValues([['clave', 'parte', 'contenido']]); }
+  else if (h.getLastRow() > 1) h.getRange(2, 1, h.getLastRow() - 1, 3).clearContent();
+  h.getRange(2, 1, v.length, 3).setValues(v);
+  try { h.hideSheet(); } catch (e) {}
+  const l = listaCierres_().filter(x => x.mes !== mes);
+  l.push({mes: mes, guardado: new Date().toISOString(), publicado: getConfig_('publicado') || '', archivos: getConfig_('archivos') || ''});
+  setConfig_('cierres', JSON.stringify(l));
+}
+function guardarCierre_(mes) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    mes = String(mes || getConfig_('mes_datos') || '');
+    if (!/^\d{4}-\d{2}$/.test(mes)) throw new Error('No sé de qué mes son los datos publicados: volvé a cargar el dash y probá de nuevo.');
+    copiarCierre_(mes);
+    return {ok: true, mes: mes, cierres: listaCierres_()};
+  } finally { lock.releaseLock(); }
 }
 
 // ── control (targets, OK/NO, innovaciones) ─────────────────

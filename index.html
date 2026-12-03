@@ -490,6 +490,15 @@ body:not(.online) .online-only{display:none!important}
   .acc-uso strong{font-size:1.3rem}
 }
 .acc-aviso{cursor:pointer;border-left-color:#b7791f;background:#fdf4e7}
+/* ── Cierres de mes ── */
+body:not(.online) .online-only{display:none!important}
+.cierre-box{display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--muted)}
+.cierre-box select{min-height:36px;border:1px solid var(--border2);border-radius:8px;padding:4px 8px;background:var(--bg2);color:var(--ink);font-weight:600}
+.cierre-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.cierre-banner button{min-height:34px;padding:6px 12px}
+body.en-cierre .top-actions button,body.en-cierre #vista-acciones .admin-only{display:none}
+body.en-cierre #vista-control .card{pointer-events:none;opacity:.75}
+body.en-cierre .cierre-box select{border-color:#b7791f;background:#fff0bf}
 </style>
 </head>
 <body>
@@ -512,9 +521,10 @@ body:not(.online) .online-only{display:none!important}
       <button type="button" onclick="document.getElementById('file-input').click()">Cargar Excel</button>
       <input type="file" id="file-input" accept=".xlsx,.xlsm,.xls" multiple onchange="cargarExcel(this)" hidden>
       <button type="button" class="secondary" id="btn-desc" onclick="descargarActualizado()">Descargar para vendedores</button>
+      <button type="button" class="secondary online-only" id="btn-cierre" onclick="guardarCierreAhora()" title="Guarda una foto de todo el tablero del mes, tal como está publicado">Guardar cierre</button>
       <span id="upload-status" class="upload-status"></span>
     </div>
-    <div id="session" class="session" hidden><div><strong id="session-name"></strong><small id="session-role"></small></div><button type="button" class="secondary install-top" onclick="instalarApp()" hidden>Instalar app</button><button type="button" class="secondary" onclick="cerrarSesion()">Cerrar sesión</button></div>
+    <div id="session" class="session" hidden><div><strong id="session-name"></strong><small id="session-role"></small></div><label id="cierre-box" class="cierre-box" hidden><span>Ver</span><select id="ver-cierre" onchange="verCierre(this.value)"><option value="">Datos actuales</option></select><small id="cierre-msg"></small></label><button type="button" class="secondary install-top" onclick="instalarApp()" hidden>Instalar app</button><button type="button" class="secondary" onclick="cerrarSesion()">Cerrar sesión</button></div>
   </div>
 </header>
 
@@ -536,6 +546,7 @@ body:not(.online) .online-only{display:none!important}
   </section>
   <div id="empty-notice" class="notice admin-only"><strong>Todavía no hay datos cargados.</strong> <span id="empty-notice-txt"></span><span class="offline-only"> Tocá «Cargar Excel» y elegí los dos archivos juntos: la copia liviana del <strong>dash</strong> (solapas Avance, bases y CCC) y <strong>NUEVO_SEGUIMIENTO.xlsx</strong>. Después, con «Descargar actualizado», generás el archivo para compartir con los vendedores.</span></div>
 
+  <p id="cierre-banner" class="notice pend cierre-banner" hidden></p>
   <nav class="dashboard-tabs" aria-label="Secciones del tablero">
     <button type="button" class="dashboard-tab mod-main" id="tab-main" aria-pressed="true" onclick="toggleVista('main')">Resumen</button>
     <button type="button" class="dashboard-tab mod-pena" id="tab-penaflor" aria-pressed="false" onclick="toggleVista('penaflor')">Peñaflor</button>
@@ -772,7 +783,7 @@ body:not(.online) .online-only{display:none!important}
     </section>
   </section>
 </main>
-<footer><span class="ver">versión 02/12 12:00</span> · Mosto · Tablero comercial · fuentes: dash (Avance, bases, CCC) y NUEVO_SEGUIMIENTO (INICIAL, VOL X CATEGORA, AUX)</footer>
+<footer><span class="ver">versión 03/12 17:00</span> · Mosto · Tablero comercial · fuentes: dash (Avance, bases, CCC) y NUEVO_SEGUIMIENTO (INICIAL, VOL X CATEGORA, AUX)</footer>
 
 <div class="tt" id="tt"><div class="tt-l" id="tt-l"></div><div class="tt-v" id="tt-v"></div></div>
 
@@ -906,6 +917,7 @@ function medirHoja(ws) {
   if (ws['!ref'] !== ref) ws['!ref'] = ref;
 }
 async function cargarExcel(input) {
+  if (typeof CIERRE !== 'undefined' && CIERRE) { alert('Estás viendo un cierre (solo lectura). Volvé a los datos actuales para cargar.'); input.value = ''; return; }
   const files = [...input.files];
   if (!files.length) return;
   const st = $('upload-status');
@@ -2867,6 +2879,7 @@ const nw = s => fixTxt(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 // ── lectura del Excel ────────────────────────────────────
 function cargarAcciones(input) {
+  if (typeof CIERRE !== 'undefined' && CIERRE) { alert('Estás viendo un cierre (solo lectura). Volvé a los datos actuales para cargar.'); input.value = ''; return; }
   const f = input.files[0]; if (!f) return;
   const st = $('acc-status');
   st.className = 'upload-status loading'; st.textContent = 'Leyendo ' + f.name + '…';
@@ -3125,13 +3138,13 @@ async function loginOnline(u, p, silencioso) {
     return false;
   }
   if (!res.ok) { if (!silencioso) setTxt('login-msg', res.error || 'No se pudo ingresar.'); return false; }
-  const c = {h: MCrypto.sha256hex(u + '|' + p), rol: res.rol, vid: res.vid, nombre: res.nombre, data: res.data, ctrl: res.ctrl, meta: res.meta, verRanking: res.verRanking, guardado: new Date().toISOString()};
+  const c = {h: MCrypto.sha256hex(u + '|' + p), rol: res.rol, vid: res.vid, nombre: res.nombre, data: res.data, ctrl: res.ctrl, meta: res.meta, verRanking: res.verRanking, cierres: res.cierres || [], guardado: new Date().toISOString()};
   try { localStorage.setItem(LS_CACHE + u, JSON.stringify(c)); } catch (e) { /* sin lugar: se sigue sin caché */ }
   entrarOnline(u, p, Object.assign({token: res.token}, c), false);
   return true;
 }
 function entrarOnline(u, p, c, sinConexion) {
-  SES = {token: c.token || '', user: u, p: p, rol: c.rol, vid: c.vid, nombre: c.nombre, verRanking: c.verRanking, ctrl: c.ctrl || {meses: {}}, meta: c.meta || {}};
+  SES = {token: c.token || '', user: u, p: p, rol: c.rol, vid: c.vid, nombre: c.nombre, verRanking: c.verRanking, ctrl: c.ctrl || {meses: {}}, meta: c.meta || {}, cierres: c.cierres || [], actual: c.data};
   if (c.rol === 'admin') {
     D = c.data || null;
     ROL = 'admin'; USR = {user: u, nombre: c.nombre};
@@ -3149,6 +3162,7 @@ function entrarOnline(u, p, c, sinConexion) {
   const pub = SES.meta && SES.meta.publicado ? new Date(SES.meta.publicado) : null;
   if (sinConexion) setTxt('clock', 'Sin conexión · datos guardados del ' + (c.guardado ? new Date(c.guardado).toLocaleDateString('es-AR') : '—'));
   else if (pub) setTxt('clock', 'Datos publicados el ' + pub.toLocaleDateString('es-AR') + ' ' + pub.toLocaleTimeString('es-AR', {hour: '2-digit', minute: '2-digit'}));
+  pintarCierres();
 }
 async function autoLoginOnline() {
   const s = lsGet(LS_LOGIN);
@@ -3168,10 +3182,11 @@ async function publicarOnline(auto) {
     const ver = SES && SES.verRanking !== false;
     vendedoresActivos().forEach(v => { const d = datosVendedor(v.vid, ver); delete d.ctrl; payloads['v:' + v.vid] = d; });
     setStatus('Publicando en el Sheet… (puede tardar unos segundos)', 'loading');
-    const res = await api('publicar', {payloads: payloads, meta: {archivos: D.meta.archivos}});
+    const res = await api('publicar', {payloads: payloads, meta: {archivos: D.meta.archivos, mes: mesDeDatos(D)}});
     if (!res.ok) throw new Error(res.error);
+    SES.actual = D; if (res.cierres) { SES.cierres = res.cierres; pintarCierres(); }
     SES.meta = {publicado: new Date().toISOString(), archivos: (D.meta.archivos || []).join(' + ')};
-    setStatus(auto ? '✅ Cargado y publicado: ' + Object.keys(payloads).length + ' accesos actualizados · ' + auto : '✅ Publicado: ' + Object.keys(payloads).length + ' accesos actualizados', 'ok');
+    setStatus((auto ? '✅ Cargado y publicado: ' + Object.keys(payloads).length + ' accesos actualizados · ' + auto : '✅ Publicado: ' + Object.keys(payloads).length + ' accesos actualizados') + (res.cierreAuto ? ' · se guardó el cierre de ' + mesLargo(res.cierreAuto) : ''), 'ok');
     setTxt('clock', 'Datos publicados el ' + new Date().toLocaleDateString('es-AR') + ' ' + new Date().toLocaleTimeString('es-AR', {hour: '2-digit', minute: '2-digit'}));
   } catch (e) {
     setStatus('❌ No se pudo publicar: ' + (e.message === 'SIN_CONEXION' ? 'sin conexión' : e.message), 'err');
@@ -3181,6 +3196,7 @@ async function publicarOnline(auto) {
 // ── control en el Sheet ──────────────────────────────────
 let __ctrlTimer = null; const __mesesPend = new Set();
 function pushControl(otrosMeses) {
+  if (CIERRE) { setTxt('ctrl-save', 'Cierre: solo lectura, el cambio no se guarda'); return; }
   clearTimeout(__ctrlTimer);
   setTxt('ctrl-save', 'Guardando…');
   (otrosMeses || []).forEach(mk => { if (mk !== ctrlKeyMes()) __mesesPend.add(mk); });
@@ -3248,6 +3264,70 @@ async function instalarApp() {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !enApp();
   if (ios) { const p = document.getElementById('install-ios'), bx = document.getElementById('install-box'); if (p) p.hidden = false; if (bx) bx.hidden = false; }
 })();
+
+// ── cierres de mes ───────────────────────────────────────
+// Foto de todo el tablero al cerrar el mes: se guarda sola cuando entra un mes nuevo,
+// o a mano con «Guardar cierre». Cada usuario ve sólo su parte del cierre.
+let CIERRE = '';
+const MESES_L = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function mesLargo(k) { const m = /^(\d{4})-(\d{2})$/.exec(k || ''); return m ? MESES_L[+m[2] - 1] + ' ' + m[1] : k; }
+function mesDeDatos(d) {
+  const a = d && d.meta && d.meta.dash && d.meta.dash.anmes;
+  const m = /(\d{4})\D?(\d{1,2})/.exec(a || '');
+  if (m) return m[1] + '-' + m[2].padStart(2, '0');
+  if (d && d.av && d.av.length) { const l = d.av[d.av.length - 1]; return l[0] + '-' + String(l[1] + 1).padStart(2, '0'); }
+  return '';
+}
+function pintarCierres() {
+  const sel = $('ver-cierre'); if (!sel || !SES) return;
+  const l = SES.cierres || [];
+  sel.innerHTML = '<option value="">Datos actuales</option>' + l.map(c => '<option value="' + esc(c.mes) + '">Cierre ' + esc(mesLargo(c.mes)) + '</option>').join('');
+  sel.value = CIERRE;
+  $('cierre-box').hidden = !l.length;
+}
+async function verCierre(mes) {
+  if (mes === CIERRE) return;
+  const sel = $('ver-cierre');
+  if (!CIERRE && ROL === 'admin') SES.actual = D;
+  let data = SES.actual, info = null;
+  if (mes) {
+    sel.disabled = true; setTxt('cierre-msg', 'Abriendo el cierre…');
+    try {
+      const res = await api('datos', {mes: mes});
+      if (!res.ok) throw new Error(res.error);
+      data = res.data; info = res.cierre;
+      if (res.ctrl) SES.ctrl = res.ctrl;
+    } catch (e) {
+      sel.disabled = false; sel.value = CIERRE; setTxt('cierre-msg', '');
+      alert('No se pudo abrir el cierre: ' + (e.message === 'SIN_CONEXION' ? 'sin conexión' : e.message)); return;
+    }
+    sel.disabled = false; setTxt('cierre-msg', '');
+    if (!data) { alert('Ese cierre no tiene datos para tu usuario.'); sel.value = CIERRE; return; }
+  }
+  CIERRE = mes;
+  document.body.classList.toggle('en-cierre', !!mes);
+  const b = $('cierre-banner');
+  b.hidden = !mes;
+  if (mes) b.innerHTML = '<strong>Estás viendo el cierre de ' + esc(mesLargo(mes)) + '</strong> · solo lectura' + (info && info.publicado ? ' · datos publicados el ' + new Date(info.publicado).toLocaleDateString('es-AR') : '') + ' <button type="button" class="secondary" onclick="verCierre(\'\')">Volver a los datos actuales</button>';
+  const vista = ['main', 'penaflor', 'oportunidades', 'acciones', 'control', 'usuarios'].find(k => $('vista-' + k).style.display === 'block') || 'main';
+  if (ROL === 'admin') { D = data; CTRL = loadCtrl(); if (D) poblarFiltros(); renderAll(); }
+  else entrar(SES.user, {rol: SES.rol, nombre: SES.nombre, vid: SES.vid, data: data});
+  toggleVista(vista === 'usuarios' ? 'main' : vista);
+}
+async function guardarCierreAhora() {
+  if (CIERRE) return;
+  const mes = mesDeDatos(D);
+  if (!mes) { alert('Primero cargá el dash.'); return; }
+  const ya = (SES.cierres || []).some(c => c.mes === mes);
+  if (!confirm((ya ? 'Ya hay un cierre de ' + mesLargo(mes) + '. ¿Lo reemplazo' : '¿Guardo el cierre de ' + mesLargo(mes)) + ' con los datos publicados ahora?\n\nSe guarda lo último que publicaste: si cargaste algo y no se publicó, publicalo antes.')) return;
+  setStatus('Guardando el cierre de ' + mesLargo(mes) + '…', 'loading');
+  try {
+    const res = await api('cierre_guardar', {mes: mes});
+    if (!res.ok) throw new Error(res.error);
+    SES.cierres = res.cierres; pintarCierres();
+    setStatus('✅ Cierre de ' + mesLargo(mes) + ' guardado', 'ok');
+  } catch (e) { setStatus('❌ No se pudo guardar el cierre: ' + (e.message === 'SIN_CONEXION' ? 'sin conexión' : e.message), 'err'); }
+}
 
 uiInit();
 </script>
